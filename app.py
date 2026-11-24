@@ -1606,27 +1606,28 @@ elif menu == VISTA_MODELOS:
         with c_oe4:
             with tarjeta("res_oe4", height="stretch"):
                 st.markdown("#### ✅ OE4: Balance Armónico (F1-Score > 0.78) y Generalización")
-                st.metric("F1-Score en Test (Ganador)", "0.8075 (umbral 0.50)", "0.8266 con umbral 0.40 · CV: 0.7907 ± 0.0085 · ROC-AUC: 0.9343", delta_color="off", delta_arrow="off")
+                st.metric("F1-Score en Test (Ganador)", "0.8075 (umbral 0.50)", "Train: 0.8794 · CV: 0.7907 · Test (0.40): 0.8266 · Brecha Train–Test: 0.0719", delta_color="off", delta_arrow="off")
                 df_oe4 = pd.DataFrame([
+                    {"Etapa": "Entrenamiento (X_train)", "Valor": 0.8794, "Texto": "0.8794 (base)", "Meta": 0.78},
                     {"Etapa": "Test (Umbral 0.40)", "Valor": 0.8266, "Texto": "0.8266 ✔", "Meta": 0.78},
                     {"Etapa": "Test (Umbral 0.50)", "Valor": 0.8075, "Texto": "0.8075 ✔", "Meta": 0.78},
                     {"Etapa": "Validación Cruzada (CV)", "Valor": 0.7907, "Texto": "0.7907 ± 0.0085 ✔", "Meta": 0.78},
                 ])
                 ord_oe4 = df_oe4["Etapa"].tolist()
-                b_oe4 = alt.Chart(df_oe4).mark_bar(cornerRadiusEnd=6, height=24).encode(
-                    y=alt.Y("Etapa:N", sort=None, title=None, axis=alt.Axis(labelFontSize=12, labelLimit=180, ticks=False)),
-                    x=alt.X("Valor:Q", title="F1-Score (Dropout) · Línea roja: Meta 0.78", scale=alt.Scale(domain=[0, 1.05])),
+                b_oe4 = alt.Chart(df_oe4).mark_bar(cornerRadiusEnd=6, height=20).encode(
+                    y=alt.Y("Etapa:N", sort=None, title=None, axis=alt.Axis(labelFontSize=11.5, labelLimit=180, ticks=False)),
+                    x=alt.X("Valor:Q", title="F1-Score (Dropout) · Línea roja: Meta 0.78", scale=alt.Scale(domain=[0, 1.08])),
                     color=alt.Color(
                         "Etapa:N",
                         legend=None,
-                        scale=alt.Scale(domain=ord_oe4, range=["#0ca30c", "#184f95", "#2a78d6"]),
+                        scale=alt.Scale(domain=ord_oe4, range=["#64748b", "#0ca30c", "#184f95", "#2a78d6"]),
                     ),
                 )
                 t_oe4 = b_oe4.mark_text(dx=6, align="left", fontSize=11.5, fontWeight="bold", color=COLOR_MARINO).encode(
                     text="Texto:N"
                 )
                 r_oe4 = alt.Chart(df_oe4).mark_rule(color="#d03b3b", strokeDash=[5, 4], strokeWidth=2).encode(x="Meta:Q")
-                st.altair_chart((b_oe4 + r_oe4 + t_oe4).properties(height=150, background=COLOR_SUPERFICIE), width="stretch")
+                st.altair_chart((b_oe4 + r_oe4 + t_oe4).properties(height=165, background=COLOR_SUPERFICIE), width="stretch")
 
         with tarjeta("res_oe5"):
             st.markdown("#### ✅ OE5: Top 5 Variables con Mayor Peso Predictivo (Importancia por Permutación)")
@@ -1862,6 +1863,24 @@ elif menu == VISTA_SIMULADOR:
                 color = str(semaforo([prob_dropout], umbral)[0])
                 st.html(tarjeta_resultado(prob_dropout, color, umbral))
 
+                # 1. Benchmark Institucional y Salud del Estudiante (3 Pilares)
+                tot_mat = perfil[COL_MATRIC_1] + perfil[COL_MATRIC_2]
+                tot_apr = perfil[COL_APROB_1] + perfil[COL_APROB_2]
+                tasa_apr = (tot_apr / tot_mat * 100) if tot_mat > 0 else 0.0
+
+                estado_fin = "✅ Al día" if (perfil[COL_PAGOS] == 1 and perfil[COL_DEUDA] == 0) else "⚠️ En mora"
+                if perfil[COL_DEUDA] == 1:
+                    estado_fin = "🚨 Con deuda"
+                estado_beca = "🎓 Con beca" if perfil[COL_BECA] == 1 else "Sin beca"
+
+                media_inst = 32.1
+                delta_inst = (prob_dropout * 100) - media_inst
+
+                k_apr, k_fin, k_inst = st.columns(3)
+                k_apr.metric("Tasa Aprobación", f"{tasa_apr:.0f} %", f"{tot_apr} de {tot_mat} materias", delta_color="off", border=True)
+                k_fin.metric("Situación Financiera", estado_fin, estado_beca, delta_color="off", border=True)
+                k_inst.metric("vs. Media General", f"{delta_inst:+.1f} pp", f"Promedio global: {media_inst:.1f} %", delta_color="inverse", border=True)
+
                 riesgo_tipico, factores = factores_riesgo(model_pipeline, medianas, perfil)
                 suben = [(c, v) for c, v in factores if v >= 0.01][:3]
                 bajan = [(c, v) for c, v in reversed(factores) if v <= -0.01][:3]
@@ -1887,7 +1906,7 @@ elif menu == VISTA_SIMULADOR:
                     "no una causa comprobada."
                 )
 
-                st.markdown("#### Qué hacer (Plan de Acción)")
+                st.markdown("#### Qué hacer (Plan de Acción Recomendado)")
                 recomendaciones = []
                 if perfil[COL_DEUDA] == 1 or perfil[COL_PAGOS] == 0:
                     recomendaciones.append("💰 **Apoyo financiero:** contactar con Bienestar Universitario para fraccionamiento o beca de emergencia.")
@@ -1903,6 +1922,81 @@ elif menu == VISTA_SIMULADOR:
                 with tarjeta("acciones"):
                     for rec in recomendaciones:
                         st.markdown(rec)
+
+                # --- Simulación What-If VISIBLE (Impacto de Intervención) ---
+                st.markdown("#### 💡 Plan de Rescate Universitario (Simulación What-If)")
+                with tarjeta("tarjeta_whatif"):
+                    st.caption("Simula en vivo cómo se reduciría el riesgo si la universidad aplica medidas de apoyo:")
+                    c_w1, c_w2 = st.columns([1.1, 1], gap="medium")
+                    with c_w1:
+                        w_pagos = st.checkbox("☑️ Regularizar matrícula (al día y sin deuda)", value=(perfil[COL_PAGOS] == 0 or perfil[COL_DEUDA] == 1), key="chk_w_pagos")
+                        w_notas = st.checkbox("☑️ Aprobar materias pendientes en sustitutorio", value=(perfil[COL_APROB_2] < perfil[COL_MATRIC_2]), key="chk_w_notas")
+                        w_beca = st.checkbox("☑️ Asignar beca o subsidio socioeconómico", value=(perfil[COL_BECA] == 1), key="chk_w_beca")
+
+                    perfil_w = perfil.copy()
+                    if w_pagos:
+                        perfil_w[COL_PAGOS] = 1
+                        perfil_w[COL_DEUDA] = 0
+                    if w_notas:
+                        perfil_w[COL_APROB_2] = perfil_w[COL_MATRIC_2]
+                        perfil_w[COL_APROB_1] = perfil_w[COL_MATRIC_1]
+                    if w_beca:
+                        perfil_w[COL_BECA] = 1
+
+                    input_df_w = construir_perfil(medianas, perfil_w)
+                    prob_w = float(model_pipeline.predict_proba(input_df_w)[0, 1])
+                    color_w = str(semaforo([prob_w], umbral)[0])
+                    delta_p = (prob_w - prob_dropout) * 100
+
+                    with c_w2:
+                        st.metric(
+                            "Nuevo Riesgo Proyectado",
+                            f"{prob_w * 100:.1f} % ({color_w})",
+                            f"{delta_p:+.1f} pts vs. actual",
+                            delta_color="inverse",
+                            border=True
+                        )
+                        if prob_w < prob_dropout:
+                            st.success(f"🟢 La intervención reduce el riesgo en {abs(delta_p):.1f} pp (Semáforo {color_w}).")
+                        elif prob_w > prob_dropout:
+                            st.warning(f"🔴 El riesgo aumentaría (+{delta_p:.1f} pp).")
+                        else:
+                            st.info("Sin variación frente al perfil actual.")
+
+                # Ficha descargable formal para Bienestar/Tutoría
+                nombre_carrera = CARRERAS.get(perfil[COL_CARRERA], str(perfil[COL_CARRERA]))
+                ficha_texto = (
+                    "=====================================================\n"
+                    "FICHA DE DERIVACIÓN - SISTEMA DE ALERTA TEMPRANA (UPN)\n"
+                    "=====================================================\n"
+                    f"Carrera: {nombre_carrera}\n"
+                    f"Edad al matricularse: {perfil[COL_EDAD]} años\n"
+                    "-----------------------------------------------------\n"
+                    "EVALUACIÓN PREDICTIVA DEL MODELO (Gradient Boosting):\n"
+                    f"- Probabilidad de Abandono: {prob_dropout * 100:.2f} %\n"
+                    f"- Nivel de Riesgo (Semáforo): {color.upper()}\n"
+                    f"- Umbral Operativo del Sistema: {umbral * 100:.0f} %\n"
+                    "-----------------------------------------------------\n"
+                    "INDICADORES DEL ESTUDIANTE:\n"
+                    f"- Materias 1er Semestre: {perfil[COL_APROB_1]} aprobadas de {perfil[COL_MATRIC_1]} matriculadas\n"
+                    f"- Materias 2do Semestre: {perfil[COL_APROB_2]} aprobadas de {perfil[COL_MATRIC_2]} matriculadas\n"
+                    f"- Matrícula al día: {'Sí' if perfil[COL_PAGOS] == 1 else 'No'}\n"
+                    f"- Deudas pendientes: {'Sí' if perfil[COL_DEUDA] == 1 else 'No'}\n"
+                    f"- Tenencia de beca: {'Sí' if perfil[COL_BECA] == 1 else 'No'}\n"
+                    "-----------------------------------------------------\n"
+                    "PLAN DE ACCIÓN SUGERIDO:\n"
+                    + "\n".join(f"- {rec}" for rec in recomendaciones) + "\n"
+                    "-----------------------------------------------------\n"
+                    f"SIMULACIÓN WHAT-IF (CON INTERVENCIÓN): {prob_w * 100:.1f} % ({color_w})\n"
+                    "=====================================================\n"
+                )
+                st.download_button(
+                    "📄 Descargar Ficha de Derivación a Tutoría (TXT)",
+                    data=ficha_texto,
+                    file_name=f"ficha_derivacion_{perfil[COL_CARRERA]}.txt",
+                    mime="text/plain",
+                    width="stretch"
+                )
 
                 st.caption(
                     f"Solo se piden las 10 variables más influyentes; las otras {len(ALL_FEATURE_COLS) - len(ETIQUETAS)} "
@@ -1958,6 +2052,19 @@ elif menu == VISTA_SIMULADOR:
             k2.metric("🔴 Riesgo alto", int(conteo.get("Rojo", 0)), border=True)
             k3.metric("🟡 Riesgo moderado", int(conteo.get("Amarillo", 0)), border=True)
             k4.metric("🟢 Riesgo bajo", int(conteo.get("Verde", 0)), border=True)
+
+            # Mini gráfico de distribución del lote
+            df_dist_lote = pd.DataFrame([
+                {"Nivel": "🔴 Riesgo Alto", "Cantidad": int(conteo.get("Rojo", 0)), "Color": "#d03b3b"},
+                {"Nivel": "🟡 Riesgo Moderado", "Cantidad": int(conteo.get("Amarillo", 0)), "Color": "#fab219"},
+                {"Nivel": "🟢 Riesgo Bajo", "Cantidad": int(conteo.get("Verde", 0)), "Color": "#0ca30c"},
+            ])
+            barra_lote = alt.Chart(df_dist_lote).mark_bar(cornerRadiusEnd=4, height=18).encode(
+                y=alt.Y("Nivel:N", sort=None, title=None, axis=alt.Axis(labelFontSize=11.5)),
+                x=alt.X("Cantidad:Q", title="Estudiantes clasificados"),
+                color=alt.Color("Color:N", scale=None)
+            ).properties(height=110)
+            st.altair_chart(barra_lote, width="stretch")
 
             st.subheader("Estudiantes ordenados por riesgo")
             vista = resultado.copy()
