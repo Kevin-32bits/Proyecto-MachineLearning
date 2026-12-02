@@ -1868,18 +1868,18 @@ elif menu == VISTA_SIMULADOR:
                 tot_apr = perfil[COL_APROB_1] + perfil[COL_APROB_2]
                 tasa_apr = (tot_apr / tot_mat * 100) if tot_mat > 0 else 0.0
 
-                estado_fin = "✅ Al día" if (perfil[COL_PAGOS] == 1 and perfil[COL_DEUDA] == 0) else "⚠️ En mora"
+                estado_fin = "Al día" if (perfil[COL_PAGOS] == 1 and perfil[COL_DEUDA] == 0) else "En mora"
                 if perfil[COL_DEUDA] == 1:
-                    estado_fin = "🚨 Con deuda"
-                estado_beca = "🎓 Con beca" if perfil[COL_BECA] == 1 else "Sin beca"
+                    estado_fin = "Con deuda"
+                estado_beca = "Con beca" if perfil[COL_BECA] == 1 else "Sin beca"
 
                 media_inst = 32.1
                 delta_inst = (prob_dropout * 100) - media_inst
 
                 k_apr, k_fin, k_inst = st.columns(3)
-                k_apr.metric("Tasa Aprobación", f"{tasa_apr:.0f} %", f"{tot_apr} de {tot_mat} materias", delta_color="off", border=True)
-                k_fin.metric("Situación Financiera", estado_fin, estado_beca, delta_color="off", border=True)
-                k_inst.metric("vs. Media General", f"{delta_inst:+.1f} pp", f"Promedio global: {media_inst:.1f} %", delta_color="inverse", border=True)
+                k_apr.metric("Aprobación", f"{tasa_apr:.0f} %", f"{tot_apr}/{tot_mat} cursos", delta_color="off", border=True)
+                k_fin.metric("Finanzas", estado_fin, estado_beca, delta_color="off", border=True)
+                k_inst.metric("vs. Media", f"{delta_inst:+.1f} pp", f"Media: {media_inst:.1f} %", delta_color="inverse", border=True)
 
                 riesgo_tipico, factores = factores_riesgo(model_pipeline, medianas, perfil)
                 suben = [(c, v) for c, v in factores if v >= 0.01][:3]
